@@ -6,6 +6,7 @@ from .ingest import build_vectorstore
 from .rag import answer
 from .agent import run_agent
 from .config import settings
+from .limits import rate_limit_middleware
 
 app = FastAPI(title="RAG + Agent API", version="1.0")
 
@@ -16,6 +17,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"]
 )
+app.middleware("http")(rate_limit_middleware(rate=0.8, capacity=10))
 
 class AskRequest(BaseModel):
     question: str
