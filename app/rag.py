@@ -1,5 +1,5 @@
 import os
-from typing import Dict, Any
+from typing import Dict, Any, List, Tuple
 
 from langchain_community.vectorstores import Chroma
 from langchain_community.embeddings import HuggingFaceEmbeddings
@@ -34,28 +34,35 @@ def _llm():
     os.environ["GOOGLE_API_KEY"] = settings.google_api_key or os.getenv("GOOGLE_API_KEY", "")
     return ChatGoogleGenerativeAI(model="gemini-2.5-flash", temperature=0.2)
 
+def _format_docs(docs) -> Tuple[str, List[Dict[str, Any]]]:
+    context = []
+    cites = []
+    for i, d in enumerate(docs):
+        meta = d.metadata or {}
+        src = meta.get("source") or meta.get("file_path") or meta.get("path") or "unknown"
+        page = meta.get("page", meta.get("page_number", ""))
+        context.append(f"[{i}] {d.page_content[:1200]}")
+        cites.append({"source": src, "page": page})
+    return "\n\n".join(context), cites
 
-def rag_chain():
-    """
-    This creates a parallel mapping step. It formats the user inputs by invoking _format_docs internal function and passes it through the series of steps which includes adding RAG prompt, passing through llm and finally parsing the output.
-    """
-    retriever = _retriever()
-    llm = _llm()
 
-    def _format_docs(docs):
-        return "\n\n".join([f"[{i}] {d.page_content[:1200]}" for i, d in enumerate(docs)])
-    
-    chain = RunnableMap({
-        "context": retriever | _format_docs,
-        "question": RunnablePassthrough()
-    }) | RAG_PROMPT | llm | StrOutputParser()
 
-    return chain
 
 
 def answer(question: str) -> Dict[str, Any]:
     """
-    Just invoking the above chain.
+    This creates a parallel mapping step. It formats the user inputs by invoking _format_docs internal function and passes it through the series of steps which includes adding RAG prompt, passing through llm and finally parsing the output. And invoke the chain
     """
-    chain = rag_chain()
-    return {"answer": chain.invoke(question)}
+
+    retriever = _retriever()
+    llm = _llm()
+
+    docs = retriever.get_relevant_documents(question)
+    ctx, cites = _format_docs(docs)
+    
+    chain = RunnableMap({
+        "context": lambda _: ctx,
+        "question": RunnablePassthrough()
+    }) | RAG_PROMPT | llm | StrOutputParser()
+
+    return {"answer": chain.invoke(question), "citations": cites}
