@@ -4,6 +4,7 @@ from typing import Optional
 
 class Settings(BaseSettings):
     google_api_key: Optional[str] = None
+    api_key: Optional[str] = None
     hf_token: Optional[str] = None
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     persist_dir: str = "chroma"

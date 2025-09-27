@@ -40,6 +40,18 @@ def build_vectorstore(data_dir: str = "data"):
     Load docs -> Split -> Embedding -> Store in DB.
     """
     docs = load_documents(data_dir)
+    
+    for d in docs:
+        meta = d.metadata or {}
+
+        if "source" not in meta:
+            p = meta.get("file_path") or meta.get("path")
+            if p:
+                meta["source"] = os.path.basename(p)
+            else:
+                meta["source"] = "unknown"
+        d.metadata = meta
+
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=settings.chunk_size,
         chunk_overlap=settings.chunk_overlap
